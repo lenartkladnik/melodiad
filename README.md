@@ -1,4 +1,4 @@
-# Melodia Server API Documentation
+# Melodiad
 
 Melodiad is a local music server backend for [Melodia](https://github.com/lenartkladnik/Melodia-desktop) with an API built on top of [httplib](https://github.com/yhirose/cpp-httplib) that supports searching, downloading (via `yt-dlp`), and managing songs and playlists. The server listens on **`0.0.0.0:5400`** by default.
 
@@ -127,6 +127,7 @@ Delete a song by ID.
 ### `GET /playlist`
 
 Fetch metadata for a playlist.
+If the requested playlist name starts with a bang (`!`), then an "on the fly" playlist will be served. This is a playlist whose content is not stored anywhere on disk, but is instead created at runtime. An example of such a playlist would be `!id:42`, this playlist would only contain the song with this id.
 
 **Query Parameters**
 

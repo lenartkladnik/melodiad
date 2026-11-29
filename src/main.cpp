@@ -245,6 +245,20 @@ int main(int argc, char *argv[]) {
 
     auto playlist_name = req.get_param_value("playlist_name");
 
+    if (playlist_name.rfind("!", 0) == 0) {
+      if (playlist_name.rfind("!id:", 0) == 0) {
+        std::string id = playlist_name;
+        id.erase(0, 4);
+
+        nlohmann::json json_response;
+        json_response["image"] = "/data/songs/" + id + ".png";
+
+        res.set_content(json_response.dump(), "application/json");
+      }
+
+      return;
+    }
+
     if (!exists_playlist(playlist_name)) {
       res.status = 400;
       log("Requested playlist doesn't exist.", ERROR);
@@ -269,6 +283,17 @@ int main(int argc, char *argv[]) {
     }
 
     auto playlist_name = req.get_param_value("playlist_name");
+
+    if (playlist_name.rfind("!", 0) == 0) {
+      if (playlist_name.rfind("!id:", 0) == 0) {
+        nlohmann::json json_response;
+        json_response["size"] = 1;
+
+        res.set_content(json_response.dump(), "application/json");
+      }
+
+      return;
+    }
 
     if (!exists_playlist(playlist_name)) {
       res.status = 400;
@@ -295,6 +320,27 @@ int main(int argc, char *argv[]) {
 
     auto playlist_name = req.get_param_value("playlist_name");
 
+    if (playlist_name.rfind("!", 0) == 0) {
+      if (playlist_name.rfind("!id:", 0) == 0) {
+        std::string id = playlist_name;
+        id.erase(0, 4);
+        int int_id;
+        try {
+          int_id = std::stoi(id);
+        } catch (const std::exception&) {
+          res.status = 400;
+          return;
+        }
+
+        nlohmann::json json_response;
+        json_response["songs"] = {int_id,};
+
+        res.set_content(json_response.dump(), "application/json");
+      }
+
+      return;
+    }
+
     if (!exists_playlist(playlist_name)) {
       res.status = 400;
       log("Requested items for a playlist that doesn't exist.", ERROR);
@@ -317,6 +363,47 @@ int main(int argc, char *argv[]) {
       return;
     }
 
+    auto playlist_name = req.get_param_value("playlist_name");
+
+    int index;
+    try {
+      index = std::stoi(req.get_param_value("index"));
+    } catch (const std::exception&) {
+      res.status = 400;
+      return;
+    }
+
+    if (index < 0) {
+      res.status = 400;
+      return;
+    }
+
+    if (playlist_name.rfind("!", 0) == 0) {
+      if (playlist_name.rfind("!id:", 0) == 0) {
+        nlohmann::json json_response;
+
+        if (index > 0) {
+          json_response["song_id"] = -1;
+        } else {
+          std::string id = playlist_name;
+          id.erase(0, 4);
+          int int_id;
+          try {
+            int_id = std::stoi(id);
+          } catch (const std::exception&) {
+            res.status = 400;
+            return;
+          }
+
+          json_response["song_id"] = int_id;
+        }
+
+        res.set_content(json_response.dump(), "application/json");
+      }
+
+      return;
+    }
+
     bool shuffle = false;
     int seed;
     if (req.has_param("shuffle")) {
@@ -333,19 +420,6 @@ int main(int argc, char *argv[]) {
       shuffle = req.get_param_value("shuffle") == "true";
     }
     bool loop = req.get_param_value("loop") == "true";
-    auto playlist_name = req.get_param_value("playlist_name");
-    int index;
-    try {
-      index = std::stoi(req.get_param_value("index"));
-    } catch (const std::exception&) {
-      res.status = 400;
-      return;
-    }
-
-    if (index < 0) {
-      res.status = 400;
-      return;
-    }
 
     auto songs = get_playlist(playlist_name);
 
