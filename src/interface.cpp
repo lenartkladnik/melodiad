@@ -31,6 +31,7 @@ bool ensure_storage(std::string new_base_path) {
 
 void cleanup_storage() {
   database::cleanup();
+  cleanup();
 }
 
 void remove_playlist(std::string playlist_name) {

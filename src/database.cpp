@@ -44,10 +44,10 @@ namespace database {
   }
 
   template<typename T>
-  std::string create_table_from(std::string table_name) {
+  std::string create_table_from() {
     std::string sql = "CREATE TABLE IF NOT EXISTS ";
-    sql += table_name;
-    sql += "(";
+    sql += std::meta::identifier_of(^^T);
+    sql += " (";
 
     constexpr auto ctx = std::meta::access_context::unchecked();
     constexpr auto size = std::meta::nonstatic_data_members_of(^^T, ctx).size();
@@ -59,7 +59,39 @@ namespace database {
       if (std::meta::identifier_of(member) == "id") {
         sql += " PRIMARY KEY NOT NULL";
       }
-      sql += (i++ == size) ? ");" : ",";
+      sql += (i++ == size) ? ");" : ", ";
+    }
+
+    return sql;
+  }
+
+  template<typename T>
+  std::string write_to_table(T object) {
+    std::string sql = "INSERT INTO ";
+    sql += std::meta::identifier_of(^^T);
+    sql += " (";
+
+    constexpr auto ctx = std::meta::access_context::unchecked();
+    constexpr auto size = std::meta::nonstatic_data_members_of(^^T, ctx).size();
+
+    std::vector<std::string> values;
+
+    template for (unsigned i = 1; constexpr auto member : std::define_static_array(std::meta::nonstatic_data_members_of(^^T, ctx))) {
+      sql += std::meta::identifier_of(member);
+      sql += (i++ == size) ? ")" : ", ";
+
+      std::string value = general_to_string(object.[:member:]);
+      if (sql_type<typename[:std::meta::type_of(member):]>() == "TEXT") {
+        value = "'" + value + "'";
+      }
+
+      values.push_back(value);
+    }
+
+    sql += " VALUES (";
+    for (unsigned i = 1; const auto& value : values) {
+      sql += value;
+      sql += (i++ == size) ? ");" : ", ";
     }
 
     return sql;
@@ -70,7 +102,8 @@ namespace database {
       return false;
     }
 
-    std::println("{}", create_table_from<Song>("songs"));
+    std::println("{}", create_table_from<Song>());
+    std::println("{}", write_to_table(Song(1)));
 
     return true;
   }

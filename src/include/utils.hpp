@@ -14,6 +14,7 @@
 #include <future>
 #include <chrono>
 #include <print>
+#include <meta>
 
 // Disable warnings produced by external libs
 #pragma GCC diagnostic push
@@ -180,3 +181,57 @@ class MultistateFuture {
       return false;
     }
 };
+
+// From: https://en.cppreference.com/cpp/meta/reflection (example; at the bottom of the page)
+struct Json
+{
+    template <typename T>
+    static constexpr std::string dump(const T& obj)
+    {
+        std::string out = "{";
+        constexpr auto ctx = std::meta::access_context::unchecked();
+        constexpr auto size = std::meta::nonstatic_data_members_of(^^T, ctx).size();
+        template for (unsigned i{1}; constexpr auto m :
+            std::define_static_array(std::meta::nonstatic_data_members_of(^^T, ctx)))
+        {
+            out += "\"" + std::string(std::meta::identifier_of(m)) + "\": ",
+            append_value(out, obj.[:m:]);
+            out = out + (i++ == size ? "" : ",");
+        }
+        return out += '}';
+    }
+
+private:
+    template <typename T>
+    static constexpr void append_value(std::string& out, const T& v)
+    {
+        if constexpr (constexpr auto D = std::meta::dealias(^^T); D == ^^bool)
+            out += v ? "true" : "false";
+        else if constexpr (std::meta::is_arithmetic_type(D))
+            out += std::to_string(v);
+        else if constexpr (std::meta::is_convertible_type(D, ^^std::string_view))
+            out = out + '"' + v + '"';
+        else if constexpr (std::ranges::range<T>)
+        {
+            out += '[';
+            for (int first{}; const auto& e : v)
+                out += std::string(first++ ? ", " : ""),
+                append_value(out, e);
+            out += ']';
+        }
+        else
+            out += '\n' + dump(v); // recursion if “v” is an aggregate
+    }
+};
+
+template<typename T>
+std::string general_to_string(T o) {
+  if constexpr (std::is_same_v<T, std::string>) {
+    return o;
+  } else if constexpr (std::is_arithmetic_v<T>) {
+    return std::to_string(o);
+  } else {
+    return Json::dump<T>(o);
+  }
+  return ""; // don't remove, won't compile without
+}
