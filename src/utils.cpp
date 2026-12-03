@@ -14,7 +14,7 @@
 #include <filesystem>
 
 #include "include/data.hpp"
-#include "include/storage_handler.hpp"
+#include "include/interface.hpp"
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STB_IMAGE_WRITE_IMPLEMENTATION
@@ -26,7 +26,7 @@
 #pragma GCC diagnostic ignored "-Wmissing-field-initializers"
 
 #include "../external/lib/stb/stb_image.h"
-#include "../external/lib/stb/stb_image_resize2.h"
+#include "../external/lib/stb_image_resize/stb_image_resize2.h"
 #include "../external/lib/stb/stb_image_write.h"
 
 #pragma GCC diagnostic pop // Enable all warnings
@@ -38,6 +38,8 @@
   #define POPEN popen
   #define PCLOSE pclose
 #endif
+
+const std::string path_counter_prefix = "#";
 
 void log(const std::string msg, const LogType type) {
   std::string log_string = "";

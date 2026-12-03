@@ -57,7 +57,7 @@ if(SANITIZE) # Use sanitization
 endif()
 
 # Base libs
-target_link_libraries(${PROJECT_DISPLAY_NAME} PRIVATE ssl crypto)
+target_link_libraries(${PROJECT_DISPLAY_NAME} PRIVATE ssl crypto sqlite3)
 
 # Platform specific config
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows" AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND MINGW)

@@ -1,7 +1,8 @@
 # name | path (external/lib/{path}) | git (url to git repo) | globs (a list of globs for the git repo) | "stamp" path (if this path exists the lib is considered downloaded)
 set(EXTERNAL_LIBS
   "thread-pool||https://github.com/bshoshany/thread-pool|include/BS_thread_pool.hpp|BS_thread_pool.hpp"
-  "stb|stb|https://github.com/nothings/stb|stb_image_write.h,stb_image_resize2.h,stb_image.h|stb/*"
+  "stb|stb|https://github.com/nothings/stb|stb_image_write.h,stb_image.h|stb/*"
+  "stb_image_resize|stb_image_resize|https://github.com/nothings/stb_image_resize|stb_image_resize2.h|stb_image_resize/*"
   "json|nlohmann|https://github.com/nlohmann/json|single_include/nlohmann/json.hpp|nlohmann/*"
   "cpp-httplib||https://github.com/yhirose/cpp-httplib|httplib.h|httplib.h"
   "atomic_queue|atomic_queue|https://github.com/max0x7ba/atomic_queue|include/atomic_queue/*|atomic_queue/*"

@@ -2,4 +2,4 @@
 build/*
 dist/*
 external/*
-.music_data/*
+data/*

@@ -15,7 +15,7 @@
 #include <print>
 
 #include "include/data.hpp"
-#include "include/storage_handler.hpp"
+#include "include/interface.hpp"
 #include "include/utils.hpp"
 
 #define STB_IMAGE_IMPLEMENTATION
@@ -236,7 +236,7 @@ bool _resize_cover_art(const std::string& temp_file_path, const std::string& out
 }
 
 bool _yt_dlp_download_all(const std::string& query, int new_id) {
-  const std::string base  = base_music_path_songs + std::to_string(new_id);
+  const std::string base  = get_songs_path() + std::to_string(new_id);
   const std::string thumb = base + ".cover_art.png.tmp";
 
   const std::string command = yt_dlp_path +
@@ -266,7 +266,7 @@ bool _yt_dlp_download_all(const std::string& query, int new_id) {
 bool _postprocess_all(int new_id) {
   set_download_status("Resizing cover art");
 
-  const std::string base = base_music_path_songs + std::to_string(new_id);
+  const std::string base = get_songs_path() + std::to_string(new_id);
   const std::string thumb = base + ".cover_art.png.tmp";
 
   if (!_resize_cover_art(thumb, base + ".png", 1000, 1000)) return false;

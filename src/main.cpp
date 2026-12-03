@@ -19,8 +19,8 @@
 #include <algorithm>
 #include <random>
 
+#include "include/interface.hpp"
 #include "include/download.hpp"
-#include "include/storage_handler.hpp"
 #include "include/utils.hpp"
 
 // Disable warnings produced by external libs
@@ -139,29 +139,17 @@ int main(int argc, char *argv[]) {
   httplib::Server server;
   server.new_task_queue = []{return new httplib::ThreadPool(32);};
 
-  server.set_mount_point("/api/data", base_music_path);
+
+  /*
+  Unauthenticated routes
+  */
+
+
+  server.set_mount_point("/api/data", get_base_path());
 
   server.Get("/api/status", [](const httplib::Request& req, httplib::Response& res) {
     log_request(req);
-    res.set_content("Running.", "text/plain");
-  });
-
-  // Get search results
-  server.Get("/api/search", [](const httplib::Request& req, httplib::Response& res){
-    log_request(req);
-    // default output
-    res.set_content("{}", "application/json");
-
-    if (!req.has_param("query")) {
-      res.status = 400;
-      return;
-    }
-
-    auto query = req.get_param_value("query");
-
-    nlohmann::json json_response = search_all_songs(query);
-
-    res.set_content(json_response.dump(), "application/json");
+    res.set_content("Ok", "text/plain");
   });
 
   // Get song
@@ -230,6 +218,30 @@ int main(int argc, char *argv[]) {
     }
 
     res.set_file_content(construct_song_path(int_song_id) + ".mp3", "audio/mpeg");
+  });
+
+
+  /*
+  Authenticated routes
+  */
+
+
+  // Get search results
+  server.Get("/api/search", [](const httplib::Request& req, httplib::Response& res){
+    log_request(req);
+    // default output
+    res.set_content("{}", "application/json");
+
+    if (!req.has_param("query")) {
+      res.status = 400;
+      return;
+    }
+
+    auto query = req.get_param_value("query");
+
+    nlohmann::json json_response = search_all_songs(query);
+
+    res.set_content(json_response.dump(), "application/json");
   });
 
   // Get playlist
@@ -445,63 +457,6 @@ int main(int argc, char *argv[]) {
     res.set_content(json_response.dump(), "application/json");
   });
 
-  // Get all playlists
-  server.Get("/api/playlists", [](const httplib::Request& req, httplib::Response& res) {
-    log_request(req);
-    nlohmann::json json_response = get_all_playlists();
-
-    res.set_content(json_response.dump(), "application/json");
-  });
-
-  // Download song(s)
-  server.WebSocket("/api/download", [](const httplib::Request& req, httplib::ws::WebSocket& ws) {
-    log_request(req);
-    std::vector<std::future<void>> download_futures;
-    download_futures.reserve(MAX_THREAD_COUNT);
-
-    int first_id = get_next_available_song_id();
-
-    auto remove_finished_futures = [](std::vector<std::future<void>>& futures){
-      futures.erase(std::remove_if(futures.begin(), futures.end(),
-        [](const std::future<void>& fut){return fut.wait_for(std::chrono::milliseconds(0)) == std::future_status::ready;}
-      ), futures.end());
-    };
-
-    std::string song;
-    size_t index = 0;
-    while (ws.read(song)) {
-      if (song.empty()) // Last message should be empty string
-        break;
-
-      log("Downloading song '" + song + "'.");
-
-      while (download_futures.size() >= MAX_THREAD_COUNT) {
-        // Remove futures that have finished
-        remove_finished_futures(download_futures);
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
-      }
-
-      download_futures.emplace_back(std::async(std::launch::async, [&, song, index](){
-        auto status = download_from_search(song, first_id + index, 0, true, true);
-
-        nlohmann::json json_response;
-        json_response["id"] = first_id + index;
-        json_response["success"] = status;
-
-        ws.send(json_response.dump());
-      }));
-      index++;
-    }
-
-    // Exhaust download_futures
-    while (download_futures.size() > 0) {
-      remove_finished_futures(download_futures);
-      std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    }
-
-    ws.close();
-  });
-
   // Create playlist
   server.Get("/api/playlist/new", [](const httplib::Request& req, httplib::Response& res){
     log_request(req);
@@ -593,30 +548,6 @@ int main(int argc, char *argv[]) {
     res.set_content("Ok", "text/plain");
   });
 
-  // Delete song
-  server.Get("/api/song/delete", [](const httplib::Request& req, httplib::Response& res){
-    log_request(req);
-    if (!req.has_param("song_id")) {
-      res.status = 400;
-      res.set_content("Bad request", "text/plain");
-      return;
-    }
-
-    auto song_id = req.get_param_value("song_id");
-    int int_song_id;
-    try {
-        int_song_id = std::stoi(song_id);
-    } catch (const std::exception&) {
-      res.status = 400;
-      res.set_content("Bad request", "text/plain");
-      return;
-    }
-
-    remove_song(int_song_id);
-
-    res.set_content("Ok", "text/plain");
-  });
-
   // Delete playlist
   server.Get("/api/playlist/delete", [](const httplib::Request& req, httplib::Response& res){
     log_request(req);
@@ -631,6 +562,63 @@ int main(int argc, char *argv[]) {
     remove_playlist(playlist_name);
 
     res.set_content("Ok", "text/plain");
+  });
+
+  // Get all playlists
+  server.Get("/api/playlists", [](const httplib::Request& req, httplib::Response& res) {
+    log_request(req);
+    nlohmann::json json_response = get_all_playlists();
+
+    res.set_content(json_response.dump(), "application/json");
+  });
+
+  // Download song(s)
+  server.WebSocket("/api/download", [](const httplib::Request& req, httplib::ws::WebSocket& ws) {
+    log_request(req);
+    std::vector<std::future<void>> download_futures;
+    download_futures.reserve(MAX_THREAD_COUNT);
+
+    int first_id = get_next_available_song_id();
+
+    auto remove_finished_futures = [](std::vector<std::future<void>>& futures){
+      futures.erase(std::remove_if(futures.begin(), futures.end(),
+        [](const std::future<void>& fut){return fut.wait_for(std::chrono::milliseconds(0)) == std::future_status::ready;}
+      ), futures.end());
+    };
+
+    std::string song;
+    size_t index = 0;
+    while (ws.read(song)) {
+      if (song.empty()) // Last message should be empty string
+        break;
+
+      log("Downloading song '" + song + "'.");
+
+      while (download_futures.size() >= MAX_THREAD_COUNT) {
+        // Remove futures that have finished
+        remove_finished_futures(download_futures);
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      }
+
+      download_futures.emplace_back(std::async(std::launch::async, [&, song, index](){
+        auto status = download_from_search(song, first_id + index, 0, true, true);
+
+        nlohmann::json json_response;
+        json_response["id"] = first_id + index;
+        json_response["success"] = status;
+
+        ws.send(json_response.dump());
+      }));
+      index++;
+    }
+
+    // Exhaust download_futures
+    while (download_futures.size() > 0) {
+      remove_finished_futures(download_futures);
+      std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+
+    ws.close();
   });
 
   // Autocomplete search
@@ -718,6 +706,36 @@ int main(int argc, char *argv[]) {
     nlohmann::json json_response = autocomplete_result->results;
 
     res.set_content(json_response.dump(), "application/json");
+  });
+
+
+  /*
+  Admin routes
+  */
+
+
+  // Delete song
+  server.Get("/api/song/delete", [](const httplib::Request& req, httplib::Response& res){
+    log_request(req);
+    if (!req.has_param("song_id")) {
+      res.status = 400;
+      res.set_content("Bad request", "text/plain");
+      return;
+    }
+
+    auto song_id = req.get_param_value("song_id");
+    int int_song_id;
+    try {
+        int_song_id = std::stoi(song_id);
+    } catch (const std::exception&) {
+      res.status = 400;
+      res.set_content("Bad request", "text/plain");
+      return;
+    }
+
+    remove_song(int_song_id);
+
+    res.set_content("Ok", "text/plain");
   });
 
   // Update yt-dlp
