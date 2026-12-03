@@ -145,7 +145,7 @@ int main(int argc, char *argv[]) {
   */
 
 
-  server.set_mount_point("/api/data", get_base_path());
+  server.set_mount_point("/api/assets", get_assets_path());
 
   server.Get("/api/status", [](const httplib::Request& req, httplib::Response& res) {
     log_request(req);
@@ -762,6 +762,8 @@ int main(int argc, char *argv[]) {
   log("Web server running on " + host + ":" + std::to_string(port));
 
   server.listen(host, port);
+
+  cleanup_storage(); 
 
   return 0;
 }

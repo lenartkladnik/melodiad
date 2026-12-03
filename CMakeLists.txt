@@ -34,7 +34,7 @@ target_include_directories(${PROJECT_DISPLAY_NAME} PRIVATE
   # "external/lib"
 )
 target_compile_definitions(${PROJECT_DISPLAY_NAME} PRIVATE CPPHTTPLIB_OPENSSL_SUPPORT)
-target_compile_options(${PROJECT_DISPLAY_NAME} PRIVATE -fdiagnostics-color)
+target_compile_options(${PROJECT_DISPLAY_NAME} PRIVATE -fdiagnostics-color -freflection)
 
 if(CMAKE_BUILD_TYPE STREQUAL "Debug") # Debug build
   target_compile_options(${PROJECT_DISPLAY_NAME} PRIVATE

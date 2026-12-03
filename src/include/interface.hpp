@@ -1,9 +1,10 @@
 #include <string>
 #include <vector>
 
-std::string get_base_path();
 std::string get_songs_path();
+std::string get_assets_path();
 bool ensure_storage(std::string new_base_path);
+void cleanup_storage();
 void remove_playlist(std::string playlist_name);
 void remove_song(int song_id);
 size_t get_next_available_song_id();

@@ -6,12 +6,12 @@
 #include "include/assets.hpp"
 #include "include/database.hpp"
 
-std::string get_base_path() {
-  return base_music_path;
-}
-
 std::string get_songs_path() {
   return base_music_path_songs;
+}
+
+std::string get_assets_path() {
+  return base_music_path;
 }
 
 bool ensure_storage(std::string new_base_path) {
@@ -26,7 +26,11 @@ bool ensure_storage(std::string new_base_path) {
 
   mkdir(new_base_path);
   
-  return assets::ensure_storage(new_base_path) && database::open_dbs(new_base_path);
+  return assets::ensure_storage(new_base_path) && database::init(new_base_path);
+}
+
+void cleanup_storage() {
+  database::cleanup();
 }
 
 void remove_playlist(std::string playlist_name) {
