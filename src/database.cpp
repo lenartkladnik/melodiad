@@ -4,106 +4,62 @@
 
 #include "include/utils.hpp"
 #include "include/database.hpp"
+#include "include/debugging.hpp"
 
 sqlite3* db = nullptr;
 
-Song::Song(int id) : id(id) {
-  title = "Lorem ipsum";
-  artist = "dolor sit amen";
-  artwork = "/api/assets/songs/id.png";
-  thumbnail = "/api/assets/songs/id.small.png";
-  audio = "/api/assets/songs/id.mp3";
+Song::Song(int id, std::string title, std::string artist, std::string artwork, std::string thumbnail, std::string audio, SongSettings settings)
+  : id(id), title(title), artist(artist), artwork(artwork), thumbnail(thumbnail), audio(audio), settings(settings) {}
+
+Song::Song(std::string title, std::string artist, std::string artwork, std::string thumbnail, std::string audio, SongSettings settings)
+  : title(title), artist(artist), artwork(artwork), thumbnail(thumbnail), audio(audio), settings(settings) {
+  id = database::next_id<Song>(db);
+}
+
+Song::Song() {
+  id = -1;
+  title = "";
+  artist = "";
+  artwork = "";
+  thumbnail = "";
+  audio = "";
   settings = SongSettings();
-};
+}
 
-Playlist::Playlist(int id) : id(id) {
-  name = "Lorem ipsum";
+Playlist::Playlist(int id, std::string name, std::vector<Song> songs, PlaylistSettings settings)
+  : id(id), name(name), songs(songs), settings(settings) {}
+
+Playlist::Playlist(std::string name, std::vector<Song> songs, PlaylistSettings settings)
+  : name(name), songs(songs), settings(settings) {
+  id = database::next_id<Playlist>(db);
+}
+
+Playlist::Playlist() {
+  id = -1;
+  name = "";
   songs = {};
   settings = PlaylistSettings();
-};
+}
 
-Playlist::Playlist(std::string name) : name(name) {
-  id = 0;
-  songs = {};
-  settings = PlaylistSettings();
-};
+User::User(int id, std::string name, UserSettings settings)
+  : id(id), name(name), settings(settings) {}
 
-User::User(int id) : id(id) {
-  name = "Lorem Ipsum";
+User::User(std::string name, UserSettings settings)
+  : name(name), settings(settings) {
+  id = database::next_id<User>(db);
+}
+
+User::User() {
+  id = -1;
+  name = "";
   settings = UserSettings();
 }
 
 namespace database {
-  template <typename T>
-  constexpr std::string_view sql_type() {
-    if constexpr (std::is_integral_v<T>) return "INTEGER";
-    else if constexpr (std::is_floating_point_v<T>) return "REAL";
-    else if constexpr (std::is_same_v<T, std::string>) return "TEXT";
-    else if constexpr (std::is_same_v<T, bool>) return "BOOL";
-    else return "TEXT"; // json
-  }
-
-  template<typename T>
-  std::string create_table_from() {
-    std::string sql = "CREATE TABLE IF NOT EXISTS ";
-    sql += std::meta::identifier_of(^^T);
-    sql += " (";
-
-    constexpr auto ctx = std::meta::access_context::unchecked();
-    constexpr auto size = std::meta::nonstatic_data_members_of(^^T, ctx).size();
-
-    template for (unsigned i = 1; constexpr auto member : std::define_static_array(std::meta::nonstatic_data_members_of(^^T, ctx))) {
-      sql += std::meta::identifier_of(member);
-      sql += ' ';
-      sql += sql_type<typename[:std::meta::type_of(member):]>();
-      if (std::meta::identifier_of(member) == "id") {
-        sql += " PRIMARY KEY NOT NULL";
-      }
-      sql += (i++ == size) ? ");" : ", ";
-    }
-
-    return sql;
-  }
-
-  template<typename T>
-  std::string write_to_table(T object) {
-    std::string sql = "INSERT INTO ";
-    sql += std::meta::identifier_of(^^T);
-    sql += " (";
-
-    constexpr auto ctx = std::meta::access_context::unchecked();
-    constexpr auto size = std::meta::nonstatic_data_members_of(^^T, ctx).size();
-
-    std::vector<std::string> values;
-
-    template for (unsigned i = 1; constexpr auto member : std::define_static_array(std::meta::nonstatic_data_members_of(^^T, ctx))) {
-      sql += std::meta::identifier_of(member);
-      sql += (i++ == size) ? ")" : ", ";
-
-      std::string value = general_to_string(object.[:member:]);
-      if (sql_type<typename[:std::meta::type_of(member):]>() == "TEXT") {
-        value = "'" + value + "'";
-      }
-
-      values.push_back(value);
-    }
-
-    sql += " VALUES (";
-    for (unsigned i = 1; const auto& value : values) {
-      sql += value;
-      sql += (i++ == size) ? ");" : ", ";
-    }
-
-    return sql;
-  }
-
   bool init(std::string path) {
     if (!_open_db(path)) {
       return false;
     }
-
-    std::println("{}", create_table_from<Song>());
-    std::println("{}", write_to_table(Song(1)));
 
     return true;
   }
@@ -123,6 +79,10 @@ namespace database {
     if (sqlite3_open((base_path + "db/melodia.db").c_str(), &db) != SQLITE_OK) {
       return false;
     }
+
+    create_table_from<User>(db);
+    create_table_from<Song>(db);
+    create_table_from<Playlist>(db);
 
     return true;
   }

@@ -21,6 +21,7 @@
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
 
 #include "../../external/lib/httplib.h"
+#include "../../external/lib/nlohmann/json.hpp"
 
 #pragma GCC diagnostic pop // Enable all warnings
 
@@ -62,6 +63,176 @@ std::string escape_csv(const std::string& s);
 std::string title_string(const std::string& s);
 std::string url_encode(const std::string &value);
 void cleanup();
+
+template<typename T> T convert(const std::string& s);
+template<typename T> T from_json(const std::string& json);
+
+template<typename T>
+constexpr std::string_view sql_type() {
+  if constexpr (std::is_integral_v<T>) return "INTEGER";
+  else if constexpr (std::is_floating_point_v<T>) return "REAL";
+  else if constexpr (std::is_same_v<T, std::string> || std::is_same_v<T, const char*>) return "TEXT";
+  else if constexpr (std::is_same_v<T, bool>) return "BOOL";
+  else return "TEXT"; // json
+}
+
+template<typename TAnnotation>
+consteval bool has_annotation(std::meta::info r) {
+  for (const auto& annotation : std::meta::annotations_of(r)) {
+    if (std::meta::remove_const(std::meta::type_of(annotation)) == ^^TAnnotation) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+// Source: https://stackoverflow.com/a/10930078/22037168
+
+template <std::size_t... Indices>
+struct indices {
+    using next = indices<Indices..., sizeof...(Indices)>;
+};
+template <std::size_t N>
+struct build_indices {
+    using type = typename build_indices<N-1>::type::next;
+};
+template <>
+struct build_indices<0> {
+    using type = indices<>;
+};
+template <std::size_t N>
+using BuildIndices = typename build_indices<N>::type;
+
+// Adapted from: https://stackoverflow.com/a/11044592/22037168
+
+template<typename TObj, size_t num_args>
+struct unpack_constructor {
+private:
+  template<typename TArg, size_t... I>
+  TObj call(const std::vector<TArg> &args, indices<I...>) const {
+    [[maybe_unused]]
+    constexpr auto members = std::define_static_array(std::meta::nonstatic_data_members_of(^^TObj, std::meta::access_context::current()));
+
+    return TObj{convert<std::remove_cvref_t<typename [: std::meta::type_of(members[I]) :]>>(args[I])...};
+  }
+
+public:
+  template<typename TArg>
+  TObj operator () (const std::vector<TArg> &args) const {
+    assert(args.size() == num_args); // just to be sure
+    return call(args, BuildIndices<num_args>{});
+  }
+};
+
+// From: https://en.cppreference.com/cpp/meta/reflection (example; at the bottom of the page)
+struct Json
+{
+    template <typename T>
+    static constexpr std::string dump(const T& obj)
+    {
+        std::string out = "{";
+        constexpr auto ctx = std::meta::access_context::unchecked();
+        constexpr auto size = std::meta::nonstatic_data_members_of(^^T, ctx).size();
+        template for (unsigned i{1}; constexpr auto m :
+            std::define_static_array(std::meta::nonstatic_data_members_of(^^T, ctx)))
+        {
+            out += "\"" + std::string(std::meta::identifier_of(m)) + "\": ",
+            append_value(out, obj.[:m:]);
+            out = out + (i++ == size ? "" : ",");
+        }
+        return out += '}';
+    }
+
+private:
+    template <typename T>
+    static constexpr void append_value(std::string& out, const T& v)
+    {
+        if constexpr (constexpr auto D = std::meta::dealias(^^T); D == ^^bool)
+            out += v ? "true" : "false";
+        else if constexpr (std::meta::is_arithmetic_type(D))
+            out += std::to_string(v);
+        else if constexpr (std::meta::is_convertible_type(D, ^^std::string_view))
+            out = out + '"' + v + '"';
+        else if constexpr (std::ranges::range<T>)
+        {
+            out += '[';
+            for (int first{}; const auto& e : v)
+                out += std::string(first++ ? ", " : ""),
+                append_value(out, e);
+            out += ']';
+        }
+        else
+            out += '\n' + dump(v); // recursion if “v” is an aggregate
+    }
+};
+
+template<typename T>
+std::string general_to_string(T o) {
+  if constexpr (std::is_same_v<T, std::string>){
+    return o;
+  } else if constexpr (std::is_same_v<T, const char*>) {
+    return std::string(o);
+  } else if constexpr (std::is_arithmetic_v<T>) {
+    return std::to_string(o);
+  } else {
+    return Json::dump<T>(o);
+  }
+  return ""; // don't remove, won't compile without
+}
+
+template<typename T>
+T from_json(const std::string& json) {
+  auto parsed = nlohmann::json::parse(json);
+
+  std::vector<std::string> sorted_members = {};
+
+  template for (constexpr auto member : std::define_static_array(std::meta::nonstatic_data_members_of(^^T, std::meta::access_context::unchecked()))) {
+    for (const auto& [key, value] : parsed.items()) {
+      if (key == std::meta::identifier_of(member)) {
+        sorted_members.push_back(value.is_string() ? value.get<std::string>() : value.dump());
+      }
+    }
+  }
+
+  constexpr size_t N = std::meta::nonstatic_data_members_of(^^T, std::meta::access_context::unchecked()).size();
+
+  if (N != sorted_members.size()) {
+    return T();
+  }
+
+  return unpack_constructor<T, N>{}(sorted_members);
+}
+
+template<typename T>
+T convert(const std::string& s) {
+  if constexpr (std::is_same_v<T, bool>) {
+    if (s == "true" || s == "1") return true;
+    if (s == "false" || s == "0") return false;
+    throw std::invalid_argument("When converting: Invalid bool '" + s + "'.");
+  } else if constexpr (std::is_convertible_v<T, std::string>) {
+    std::string r = s;
+    // remove quotes around string
+    r.erase(r.begin());
+    r.pop_back();
+
+    return r;
+  } else if constexpr (std::is_integral_v<T>) {
+    T v{};
+    auto [ptr, ec] = std::from_chars(s.data(), s.data() + s.size(), v);
+    assert(ec == std::errc{});
+    return v;
+  } else if constexpr (std::is_floating_point_v<T>) {
+    return static_cast<T>(std::stod(s));
+  } else {
+    std::string json = s;
+    std::replace(json.begin(), json.end(), '\'', '\"');
+    json.erase(json.begin());
+    json.pop_back();
+
+    return from_json<T>(json);
+  }
+}
 
 template<typename TChar>
 std::vector<std::basic_string<TChar>> split_string(const std::basic_string<TChar>& s, TChar delim) {
@@ -181,57 +352,3 @@ class MultistateFuture {
       return false;
     }
 };
-
-// From: https://en.cppreference.com/cpp/meta/reflection (example; at the bottom of the page)
-struct Json
-{
-    template <typename T>
-    static constexpr std::string dump(const T& obj)
-    {
-        std::string out = "{";
-        constexpr auto ctx = std::meta::access_context::unchecked();
-        constexpr auto size = std::meta::nonstatic_data_members_of(^^T, ctx).size();
-        template for (unsigned i{1}; constexpr auto m :
-            std::define_static_array(std::meta::nonstatic_data_members_of(^^T, ctx)))
-        {
-            out += "\"" + std::string(std::meta::identifier_of(m)) + "\": ",
-            append_value(out, obj.[:m:]);
-            out = out + (i++ == size ? "" : ",");
-        }
-        return out += '}';
-    }
-
-private:
-    template <typename T>
-    static constexpr void append_value(std::string& out, const T& v)
-    {
-        if constexpr (constexpr auto D = std::meta::dealias(^^T); D == ^^bool)
-            out += v ? "true" : "false";
-        else if constexpr (std::meta::is_arithmetic_type(D))
-            out += std::to_string(v);
-        else if constexpr (std::meta::is_convertible_type(D, ^^std::string_view))
-            out = out + '"' + v + '"';
-        else if constexpr (std::ranges::range<T>)
-        {
-            out += '[';
-            for (int first{}; const auto& e : v)
-                out += std::string(first++ ? ", " : ""),
-                append_value(out, e);
-            out += ']';
-        }
-        else
-            out += '\n' + dump(v); // recursion if “v” is an aggregate
-    }
-};
-
-template<typename T>
-std::string general_to_string(T o) {
-  if constexpr (std::is_same_v<T, std::string>) {
-    return o;
-  } else if constexpr (std::is_arithmetic_v<T>) {
-    return std::to_string(o);
-  } else {
-    return Json::dump<T>(o);
-  }
-  return ""; // don't remove, won't compile without
-}

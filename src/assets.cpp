@@ -13,6 +13,7 @@
 #include <fstream>
 #include <algorithm>
 #include <sys/stat.h>
+
 #include "include/data.hpp"
 #include "include/utils.hpp"
 
@@ -53,7 +54,6 @@ namespace assets {
     // Try to remove all items that make up a playlist
     auto playlist_path = base_music_path_playlists + playlist;
     try {
-      std::filesystem::remove(playlist_path);
       std::filesystem::remove(playlist_path + ".png");
     } catch (...) {}
   }
@@ -75,28 +75,6 @@ namespace assets {
     }
 
     return playlists;
-  }
-
-  size_t get_next_available_song_id() {
-    int max_id = -1;
-
-    for (const auto& entry : std::filesystem::directory_iterator(base_music_path_songs)) {
-      int id = std::stoi(entry.path().stem().string());
-
-      if (id > max_id)
-        max_id = id;
-    }
-
-    size_t new_id = max_id + 1;
-    return new_id;
-  }
-
-  bool exists_playlist(std::string playlist_name) {
-    return std::filesystem::exists(base_music_path_playlists + playlist_name);
-  }
-
-  bool exists_song(int id) {
-    return std::filesystem::exists(base_music_path_songs + std::to_string(id) + ".mp3");
   }
 
   std::string create_new_playlist(int song_id) {
@@ -153,7 +131,7 @@ namespace assets {
 
   void remove_song(int id) {
     // Try to remove all items which make up a song
-    std::vector<std::string> items = {"title", "artist", "mp3", "png", "small.png"};
+    std::vector<std::string> items = {"mp3", "png", "small.png"};
     for (const auto& item : items) {
       try {
         std::filesystem::remove(base_music_path_songs + std::to_string(id) + "." + item);

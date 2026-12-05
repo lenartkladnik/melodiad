@@ -35,26 +35,30 @@ void cleanup_storage() {
 }
 
 void remove_playlist(std::string playlist_name) {
+  database::remove<Playlist>(db, playlist_name, "name");
   return assets::remove_playlist(playlist_name);
 }
 
 void remove_song(int song_id) {
+  database::remove<Song>(db, song_id);
   return assets::remove_song(song_id);
 }
 
 size_t get_next_available_song_id() {
-  return assets::get_next_available_song_id();
+  return database::next_id<Song>(db);
 }
 
 bool exists_playlist(std::string playlist_name) {
-  return assets::exists_playlist(playlist_name);  
+  return !database::query_by<Playlist>(db, playlist_name, "name").empty();
 }
 
 bool exists_song(int song_id) {
-  return assets::exists_song(song_id);  
+  return !database::query_by<Song>(db, song_id).empty();  
 }
 
 std::string create_new_playlist(int song_id) {
+  database::write(db, Playlist("New playlist", {database::query_by<Song>(db, song_id)}, PlaylistSettings()));
+
   return assets::create_new_playlist(song_id);
 }
 

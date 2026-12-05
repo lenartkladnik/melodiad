@@ -25,9 +25,6 @@ namespace assets {
   bool ensure_storage(std::string new_base_path = "./");
   void remove_playlist(std::string playlist);
   void remove_song(int id);
-  size_t get_next_available_song_id();
-  bool exists_playlist(std::string playlist_name);
-  bool exists_song(int id);
   std::string create_new_playlist(int song_id);
   std::string rename_playlist(std::string old_playlist, std::string new_playlist);
   void add_to_playlist(std::string playlist, int song_id);
