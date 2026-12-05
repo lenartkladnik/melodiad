@@ -6,6 +6,7 @@ set(EXTERNAL_LIBS
   "json|nlohmann|https://github.com/nlohmann/json|single_include/nlohmann/json.hpp|nlohmann/*"
   "cpp-httplib||https://github.com/yhirose/cpp-httplib|httplib.h|httplib.h"
   "atomic_queue|atomic_queue|https://github.com/max0x7ba/atomic_queue|include/atomic_queue/*|atomic_queue/*"
+  "unicodelib||https://github.com/yhirose/cpp-unicodelib|unicodelib.h,unicodelib_encodings.h|unicodelib.h"
 )
 
 set(clone_base "${CMAKE_SOURCE_DIR}/external/tmp-fetch")

@@ -22,6 +22,7 @@
 #include "include/interface.hpp"
 #include "include/download.hpp"
 #include "include/utils.hpp"
+#include "include/assets.hpp"
 
 // Disable warnings produced by external libs
 #pragma GCC diagnostic push
@@ -217,7 +218,7 @@ int main(int argc, char *argv[]) {
       return;
     }
 
-    res.set_file_content(construct_song_path(int_song_id) + ".mp3", "audio/mpeg");
+    res.set_file_content(base_music_path_songs + std::to_string(int_song_id) + ".mp3", "audio/mpeg");
   });
 
 
@@ -250,16 +251,16 @@ int main(int argc, char *argv[]) {
     // default output
     res.set_content("{}", "application/json");
 
-    if (!req.has_param("playlist_name")) {
+    if (!req.has_param("playlist_id")) {
       res.status = 400;
       return;
     }
 
-    auto playlist_name = req.get_param_value("playlist_name");
+    auto playlist_id = req.get_param_value("playlist_id");
 
-    if (playlist_name.rfind("!", 0) == 0) {
-      if (playlist_name.rfind("!id:", 0) == 0) {
-        std::string id = playlist_name;
+    if (playlist_id.rfind("!", 0) == 0) {
+      if (playlist_id.rfind("!id:", 0) == 0) {
+        std::string id = playlist_id;
         id.erase(0, 4);
 
         nlohmann::json json_response;
@@ -271,14 +272,23 @@ int main(int argc, char *argv[]) {
       return;
     }
 
-    if (!exists_playlist(playlist_name)) {
+    int int_playlist_id;
+    try {
+        int_playlist_id = std::stoi(playlist_id);
+    } catch (const std::exception&) {
+      res.status = 400;
+      res.set_content("Bad request", "text/plain");
+      return;
+    }
+
+    if (!exists_playlist(int_playlist_id)) {
       res.status = 400;
       log("Requested playlist doesn't exist.", ERROR);
       return;
     }
 
     nlohmann::json json_response;
-    json_response["image"] = "/data/playlists/" + url_encode(playlist_name) + ".png";
+    json_response["image"] = "/data/playlists/" + std::to_string(int_playlist_id) + ".png";
 
     res.set_content(json_response.dump(), "application/json");
   });
@@ -289,15 +299,15 @@ int main(int argc, char *argv[]) {
     // default output
     res.set_content("{}", "application/json");
 
-    if (!req.has_param("playlist_name")) {
+    if (!req.has_param("playlist_id")) {
       res.status = 400;
       return;
     }
 
-    auto playlist_name = req.get_param_value("playlist_name");
+    auto playlist_id = req.get_param_value("playlist_id");
 
-    if (playlist_name.rfind("!", 0) == 0) {
-      if (playlist_name.rfind("!id:", 0) == 0) {
+    if (playlist_id.rfind("!", 0) == 0) {
+      if (playlist_id.rfind("!id:", 0) == 0) {
         nlohmann::json json_response;
         json_response["size"] = 1;
 
@@ -307,14 +317,23 @@ int main(int argc, char *argv[]) {
       return;
     }
 
-    if (!exists_playlist(playlist_name)) {
+    int int_playlist_id;
+    try {
+        int_playlist_id = std::stoi(playlist_id);
+    } catch (const std::exception&) {
+      res.status = 400;
+      res.set_content("Bad request", "text/plain");
+      return;
+    }
+
+    if (!exists_playlist(int_playlist_id)) {
       res.status = 400;
       log("Requested playlist doesn't exist.", ERROR);
       return;
     }
 
     nlohmann::json json_response;
-    json_response["size"] = get_playlist(playlist_name).size();
+    json_response["size"] = get_playlist(int_playlist_id).size();
 
     res.set_content(json_response.dump(), "application/json");
   });
@@ -325,16 +344,16 @@ int main(int argc, char *argv[]) {
     log_request(req);
     res.set_content("{}", "application/json");
 
-    if (!req.has_param("playlist_name")) {
+    if (!req.has_param("playlist_id")) {
       res.status = 400;
       return;
     }
 
-    auto playlist_name = req.get_param_value("playlist_name");
+    auto playlist_id = req.get_param_value("playlist_id");
 
-    if (playlist_name.rfind("!", 0) == 0) {
-      if (playlist_name.rfind("!id:", 0) == 0) {
-        std::string id = playlist_name;
+    if (playlist_id.rfind("!", 0) == 0) {
+      if (playlist_id.rfind("!id:", 0) == 0) {
+        std::string id = playlist_id;
         id.erase(0, 4);
         int int_id;
         try {
@@ -353,14 +372,23 @@ int main(int argc, char *argv[]) {
       return;
     }
 
-    if (!exists_playlist(playlist_name)) {
+    int int_playlist_id;
+    try {
+        int_playlist_id = std::stoi(playlist_id);
+    } catch (const std::exception&) {
       res.status = 400;
-      log("Requested items for a playlist that doesn't exist.", ERROR);
+      res.set_content("Bad request", "text/plain");
+      return;
+    }
+
+    if (!exists_playlist(int_playlist_id)) {
+      res.status = 400;
+      log("Requested playlist doesn't exist.", ERROR);
       return;
     }
 
     nlohmann::json json_response;
-    json_response["songs"] = get_playlist(playlist_name);
+    json_response["songs"] = get_playlist(int_playlist_id);
 
     res.set_content(json_response.dump(), "application/json");
   });
@@ -370,12 +398,12 @@ int main(int argc, char *argv[]) {
     log_request(req);
     res.set_content("{}", "application/json");
 
-    if (!(req.has_param("playlist_name") && req.has_param("index"))) {
+    if (!(req.has_param("playlist_id") && req.has_param("index"))) {
       res.status = 400;
       return;
     }
 
-    auto playlist_name = req.get_param_value("playlist_name");
+    auto playlist_id = req.get_param_value("playlist_id");
 
     int index;
     try {
@@ -390,14 +418,14 @@ int main(int argc, char *argv[]) {
       return;
     }
 
-    if (playlist_name.rfind("!", 0) == 0) {
-      if (playlist_name.rfind("!id:", 0) == 0) {
+    if (playlist_id.rfind("!", 0) == 0) {
+      if (playlist_id.rfind("!id:", 0) == 0) {
         nlohmann::json json_response;
 
         if (index > 0) {
           json_response["song_id"] = -1;
         } else {
-          std::string id = playlist_name;
+          std::string id = playlist_id;
           id.erase(0, 4);
           int int_id;
           try {
@@ -413,6 +441,21 @@ int main(int argc, char *argv[]) {
         res.set_content(json_response.dump(), "application/json");
       }
 
+      return;
+    }
+
+    int int_playlist_id;
+    try {
+        int_playlist_id = std::stoi(playlist_id);
+    } catch (const std::exception&) {
+      res.status = 400;
+      res.set_content("Bad request", "text/plain");
+      return;
+    }
+
+    if (!exists_playlist(int_playlist_id)) {
+      res.status = 400;
+      log("Requested playlist doesn't exist.", ERROR);
       return;
     }
 
@@ -433,7 +476,7 @@ int main(int argc, char *argv[]) {
     }
     bool loop = req.get_param_value("loop") == "true";
 
-    auto songs = get_playlist(playlist_name);
+    auto songs = get_playlist(int_playlist_id);
 
     if (songs.size() == 0) {
       return;
@@ -493,10 +536,24 @@ int main(int argc, char *argv[]) {
       return;
     }
 
-    auto old_name = req.get_param_value("old_name");
+    auto playlist_id = req.get_param_value("playlist_id");
+    int int_playlist_id;
+    try {
+        int_playlist_id = std::stoi(playlist_id);
+    } catch (const std::exception&) {
+      res.status = 400;
+      res.set_content("Bad request", "text/plain");
+      return;
+    }
+
+    if (!exists_playlist(int_playlist_id)) {
+      res.status = 400;
+      log("Requested playlist doesn't exist.", ERROR);
+      return;
+    }
     auto new_name = req.get_param_value("new_name");
 
-    std::string name = rename_playlist(old_name, new_name);
+    std::string name = rename_playlist(int_playlist_id, new_name);
 
     nlohmann::json json_response;
     json_response["new_name"] = name;
@@ -507,13 +564,27 @@ int main(int argc, char *argv[]) {
   // Add song to playlist
   server.Get("/api/playlist/add", [](const httplib::Request& req, httplib::Response& res){
     log_request(req);
-    if (!(req.has_param("playlist_name") && req.has_param("song_id"))) {
+    if (!(req.has_param("playlist_id") && req.has_param("song_id"))) {
       res.status = 400;
       res.set_content("Bad request", "text/plain");
       return;
     }
 
-    auto playlist_name = req.get_param_value("playlist_name");
+    auto playlist_id = req.get_param_value("playlist_id");
+    int int_playlist_id;
+    try {
+        int_playlist_id = std::stoi(playlist_id);
+    } catch (const std::exception&) {
+      res.status = 400;
+      res.set_content("Bad request", "text/plain");
+      return;
+    }
+
+    if (!exists_playlist(int_playlist_id)) {
+      res.status = 400;
+      log("Requested playlist doesn't exist.", ERROR);
+      return;
+    }
     auto song_id = req.get_param_value("song_id");
     int int_song_id;
     try {
@@ -524,7 +595,7 @@ int main(int argc, char *argv[]) {
       return;
     }
 
-    add_to_playlist(playlist_name, int_song_id);
+    add_to_playlist(int_playlist_id, int_song_id);
 
     res.set_content("Ok", "text/plain");
   });
@@ -532,13 +603,27 @@ int main(int argc, char *argv[]) {
   // Remove song from playlist
   server.Get("/api/playlist/remove", [](const httplib::Request& req, httplib::Response& res){
     log_request(req);
-    if (!(req.has_param("playlist_name") && req.has_param("song_id"))) {
+    if (!(req.has_param("playlist_id") && req.has_param("song_id"))) {
       res.status = 400;
       res.set_content("Bad request", "text/plain");
       return;
     }
 
-    auto playlist_name = req.get_param_value("playlist_name");
+    auto playlist_id = req.get_param_value("playlist_id");
+    int int_playlist_id;
+    try {
+        int_playlist_id = std::stoi(playlist_id);
+    } catch (const std::exception&) {
+      res.status = 400;
+      res.set_content("Bad request", "text/plain");
+      return;
+    }
+
+    if (!exists_playlist(int_playlist_id)) {
+      res.status = 400;
+      log("Requested playlist doesn't exist.", ERROR);
+      return;
+    }
     auto song_id = req.get_param_value("song_id");
     int int_song_id;
     try {
@@ -549,7 +634,7 @@ int main(int argc, char *argv[]) {
       return;
     }
 
-    remove_from_playlist(playlist_name, int_song_id);
+    remove_from_playlist(int_playlist_id, int_song_id);
 
     res.set_content("Ok", "text/plain");
   });
@@ -557,15 +642,29 @@ int main(int argc, char *argv[]) {
   // Delete playlist
   server.Get("/api/playlist/delete", [](const httplib::Request& req, httplib::Response& res){
     log_request(req);
-    if (!req.has_param("playlist_name")) {
+    if (!req.has_param("playlist_id")) {
       res.status = 400;
       res.set_content("Bad request", "text/plain");
       return;
     }
 
-    auto playlist_name = req.get_param_value("playlist_name");
+    auto playlist_id = req.get_param_value("playlist_id");
+    int int_playlist_id;
+    try {
+        int_playlist_id = std::stoi(playlist_id);
+    } catch (const std::exception&) {
+      res.status = 400;
+      res.set_content("Bad request", "text/plain");
+      return;
+    }
 
-    remove_playlist(playlist_name);
+    if (!exists_playlist(int_playlist_id)) {
+      res.status = 400;
+      log("Requested playlist doesn't exist.", ERROR);
+      return;
+    }
+
+    remove_playlist(int_playlist_id);
 
     res.set_content("Ok", "text/plain");
   });

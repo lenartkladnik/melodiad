@@ -34,13 +34,31 @@ void cleanup_storage() {
   cleanup();
 }
 
-void remove_playlist(std::string playlist_name) {
-  database::remove<Playlist>(db, playlist_name, "name");
-  return assets::remove_playlist(playlist_name);
+void remove_playlist(int playlist_id) {
+  database::remove<Playlist>(db, playlist_id);
+  return assets::remove_playlist(playlist_id);
+}
+
+void remove_from_playlist(int playlist_id, int song_id) {
+  auto playlist = database::query_by<Playlist>(db, playlist_id)[0];
+  std::vector<Song> songs;
+  for (const auto& song : playlist.songs) {
+    if (song.id != song_id) {
+      songs.push_back(song);
+    }
+  }
+  playlist.songs = songs;
+  database::write<int>(db, playlist);
 }
 
 void remove_song(int song_id) {
   database::remove<Song>(db, song_id);
+
+  // Remove the song from all playlists
+  for (const auto& playlist : database::query_all<Playlist>(db)) {
+    remove_from_playlist(playlist.id, song_id);
+  }
+
   return assets::remove_song(song_id);
 }
 
@@ -48,8 +66,8 @@ size_t get_next_available_song_id() {
   return database::next_id<Song>(db);
 }
 
-bool exists_playlist(std::string playlist_name) {
-  return !database::query_by<Playlist>(db, playlist_name, "name").empty();
+bool exists_playlist(int playlist_id) {
+  return !database::query_by<Playlist>(db, playlist_id).empty();
 }
 
 bool exists_song(int song_id) {
@@ -57,44 +75,70 @@ bool exists_song(int song_id) {
 }
 
 int create_new_playlist(int song_id) {
-  int id = database::write<int>(db, Playlist("New playlist", {database::query_by<Song>(db, song_id)}, PlaylistSettings()));
+  int id = database::write<int>(db, Playlist("New playlist", {database::query_by<Song>(db, song_id)[0]}, PlaylistSettings()));
   assets::create_new_playlist(id, song_id);
 
   return id;
 }
 
-std::string rename_playlist(std::string old_playlist_name, std::string new_playlist_name) {
-  return assets::rename_playlist(old_playlist_name, new_playlist_name);  
+std::string rename_playlist(int playlist_id, std::string new_playlist_name) {
+  auto playlist = database::query_by<Playlist>(db, playlist_id)[0];
+  playlist.name = new_playlist_name;
+  database::write<int>(db, playlist);
+
+  return database::query_by<Playlist>(db, playlist_id)[0].name;
 }
 
-void add_to_playlist(std::string playlist_name, int song_id) {
-  return assets::add_to_playlist(playlist_name, song_id);
-}
-
-void remove_from_playlist(std::string playlist_name, int song_id) {
-  return assets::remove_from_playlist(playlist_name, song_id);
-}
-
-std::string construct_song_path(int song_id) {
-  return assets::construct_song_path(song_id);
+void add_to_playlist(int playlist_id, int song_id) {
+  auto playlist = database::query_by<Playlist>(db, playlist_id)[0];
+  playlist.songs.push_back(database::query_by<Song>(db, song_id)[0]);
+  database::write<int>(db, playlist);
 }
 
 std::string get_song_title(int song_id) {
-  return assets::get_song_title(song_id);  
+  return database::query_by<Song>(db, song_id)[0].title;
 }
 
 std::string get_song_artist(int song_id) {
-  return assets::get_song_title(song_id);
+  return database::query_by<Song>(db, song_id)[0].artist;
 }
 
-std::vector<std::string> get_all_playlists() {
-  return assets::get_all_playlists();
+std::vector<int> get_all_playlists() {
+  std::vector<int> r;
+  for (const auto& each : database::query_all<Playlist>(db)) {
+    r.push_back(each.id);
+  }
+  return r;
 }
 
-std::vector<int> get_playlist(const std::string& playlist_name) {
-  return assets::get_playlist(playlist_name);
+std::vector<int> get_playlist(int playlist_id) {
+  std::vector<int> r;
+  for (const auto& each : database::query_by<Playlist>(db, playlist_id)[0].songs) {
+    r.push_back(each.id);
+  }
+  return r;
 }
 
 std::vector<int> search_all_songs(const std::string& query) {
-  return assets::search_all_songs(query);  
+  std::string normal_query = normalize(query);
+  int ceiling = 1;
+
+  std::vector<std::pair<int, int>> score_match_pairs;
+  for (const auto& each : database::query_all<Song>(db)) {
+    int score = std::max(DamerauLevenshtein(query, normalize(each.title)), DamerauLevenshtein(query, normalize(each.artist)));
+    if (score < ceiling) {
+      score_match_pairs.push_back({score, each.id});
+    }
+  }
+
+  std::sort(score_match_pairs.begin(), score_match_pairs.end(), [](std::pair<int, int> a, std::pair<int, int> b) {
+    return a.first < b.first;
+  });
+
+  std::vector<int> result;
+  for (const auto& each : score_match_pairs) {
+    result.push_back(each.second);
+  }
+
+  return result;
 }

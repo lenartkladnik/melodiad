@@ -246,7 +246,7 @@ namespace database {
       sql += (i++ == size) ? ")" : ", ";
       int value_duplicate_instance = 0;
 
-      if (has_annotation<unique>(member)) {
+      if (has_annotation<unique>(member) && !has_annotation<::primary_key>(member)) {
         bool found_repeat = false;
 
         while (true) {

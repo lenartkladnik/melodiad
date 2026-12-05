@@ -61,7 +61,10 @@ std::string get_next_available_path(std::string path);
 float matching_song(std::string query, std::string song_title, std::string song_artist, size_t threshold);
 std::string escape_csv(const std::string& s);
 std::string title_string(const std::string& s);
-std::string url_encode(const std::string &value);
+std::string url_encode(const std::string& value);
+int DamerauLevenshtein(const std::string& s, const std::string& t);
+std::string accent_fold(const std::string& s);
+std::string normalize(const std::string& s);
 void cleanup();
 
 template<typename T> T convert(const std::string& s);
