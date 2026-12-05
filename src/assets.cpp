@@ -77,18 +77,8 @@ namespace assets {
     return playlists;
   }
 
-  std::string create_new_playlist(int song_id) {
-    std::string playlist = "New playlist";
-    auto playlist_path = get_next_available_path(base_music_path_playlists + playlist);
-    auto playlist_stem = get_stem(playlist_path);
-
-    std::ofstream playlist_file(playlist_path);
-    playlist_file << song_id << "\n";
-    playlist_file.close();
-
-    std::filesystem::copy(base_music_path_songs + std::to_string(song_id) + ".png", base_music_path_playlists + playlist_stem + ".png");
-
-    return playlist_stem;
+  void create_new_playlist(int playlist_id, int song_id) {
+    std::filesystem::copy(base_music_path_songs + std::to_string(song_id) + ".png", base_music_path_playlists + std::to_string(playlist_id) + ".png");
   }
 
   // TODO: Support utf32 in playlist names

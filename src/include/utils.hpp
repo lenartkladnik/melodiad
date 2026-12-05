@@ -77,7 +77,7 @@ constexpr std::string_view sql_type() {
 }
 
 template<typename TAnnotation>
-consteval bool has_annotation(std::meta::info r) {
+consteval bool has_annotation(const std::meta::info& r) {
   for (const auto& annotation : std::meta::annotations_of(r)) {
     if (std::meta::remove_const(std::meta::type_of(annotation)) == ^^TAnnotation) {
       return true;

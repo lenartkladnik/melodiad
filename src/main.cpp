@@ -476,9 +476,12 @@ int main(int argc, char *argv[]) {
       return;
     }
 
-    std::string name = create_new_playlist(int_song_id);
+    int new_id = create_new_playlist(int_song_id);
 
-    res.set_content(name, "text/plain");
+    nlohmann::json json_response;
+    json_response["playlist_id"] = new_id;
+
+    res.set_content(json_response.dump(), "application/json");
   });
 
   // Rename playlist
@@ -495,7 +498,10 @@ int main(int argc, char *argv[]) {
 
     std::string name = rename_playlist(old_name, new_name);
 
-    res.set_content(name, "text/plain");
+    nlohmann::json json_response;
+    json_response["new_name"] = name;
+
+    res.set_content(json_response.dump(), "application/json");
   });
 
   // Add song to playlist

@@ -11,6 +11,8 @@ struct nullable {};
 
 struct SongSettings {
   float volume_factor = 1.0; // volume in interval [0, 1]
+
+  bool operator==(const SongSettings&) const = default;
 };
 
 struct Song {
@@ -25,11 +27,15 @@ struct Song {
   Song(int id, std::string title, std::string artist, std::string artwork, std::string thumbnail, std::string audio, SongSettings settings);
   Song(std::string title, std::string artist, std::string artwork, std::string thumbnail, std::string audio, SongSettings settings);
   Song();
+
+  bool operator==(const Song&) const = default;
 };
 
 struct PlaylistSettings {
   bool shuffle = true;
   bool loop = true;
+
+  bool operator==(const PlaylistSettings&) const = default;
 };
 
 struct Playlist {
@@ -41,12 +47,16 @@ struct Playlist {
   Playlist(int id, std::string name, std::vector<Song> songs, PlaylistSettings settings);
   Playlist(std::string name, std::vector<Song> songs, PlaylistSettings settings);
   Playlist();
+
+  bool operator==(const Playlist&) const = default;
 };
 
 struct UserSettings {
   bool dark_mode = false;
   bool enqueue_song_on_click = true; // when true; put the song in the queue when it is clicked
                                      // when false; play the song immediately (overriding the currently playing song) when it is clicked
+
+  bool operator==(const UserSettings&) const = default;
 };
 
 struct User {
@@ -57,6 +67,8 @@ struct User {
   User(int id, std::string name, UserSettings settings);
   User(std::string name, UserSettings settings);
   User();
+
+  bool operator==(const User&) const = default;
 };
 
 namespace database {
@@ -165,38 +177,6 @@ namespace database {
     run_sql(db, sql);
   }
 
-  template<typename T>
-  void write(sqlite3* db, T object) {
-    std::string sql = "INSERT OR REPLACE INTO ";
-    sql += std::meta::identifier_of(^^T);
-    sql += " (";
-
-    constexpr auto ctx = std::meta::access_context::unchecked();
-    constexpr auto size = std::meta::nonstatic_data_members_of(^^T, ctx).size();
-
-    std::vector<std::string> values;
-
-    template for (unsigned i = 1; constexpr auto member : std::define_static_array(std::meta::nonstatic_data_members_of(^^T, ctx))) {
-      sql += std::meta::identifier_of(member);
-      sql += (i++ == size) ? ")" : ", ";
-
-      std::string value = general_to_string(object.[:member:]);
-      if (sql_type<typename[:std::meta::type_of(member):]>() == "TEXT") {
-        value = "'" + value + "'";
-      }
-
-      values.push_back(value);
-    }
-
-    sql += " VALUES (";
-    for (size_t i = 1; const auto& _ : values) {
-      sql += "?"; // so it is sanitized by bind
-      sql += (i++ == size) ? ");" : ", ";
-    }
-
-    run_sql_range(db, sql, values);
-  }
-
   template<typename T, typename TValue>
   void remove(sqlite3* db, TValue value, std::string field = "id") {
     std::string sql = "DELETE FROM ";
@@ -247,5 +227,83 @@ namespace database {
       new_id = std::max(each.id, new_id);
     }
     return new_id;
+  }
+
+  template<typename TPrimaryKey, typename T>
+  TPrimaryKey write(sqlite3* db, T object) {
+    std::string sql = "INSERT OR REPLACE INTO ";
+    sql += std::meta::identifier_of(^^T);
+    sql += " (";
+
+    constexpr auto ctx = std::meta::access_context::unchecked();
+    constexpr auto size = std::meta::nonstatic_data_members_of(^^T, ctx).size();
+
+    TPrimaryKey primary_key;
+    std::vector<std::string> values;
+
+    template for (unsigned i = 1; constexpr auto member : std::define_static_array(std::meta::nonstatic_data_members_of(^^T, ctx))) {
+      sql += std::meta::identifier_of(member);
+      sql += (i++ == size) ? ")" : ", ";
+      int value_duplicate_instance = 0;
+
+      if (has_annotation<unique>(member)) {
+        bool found_repeat = false;
+
+        while (true) {
+          for (const auto& each : query_all<T>(db)) {
+            if (each.[:member:] == object.[:member:]) {
+              if (sql_type<typename[:std::meta::type_of(member):]>() == "TEXT") {
+                value_duplicate_instance++;
+                found_repeat = true;
+              } else {
+                throw std::runtime_error("Non text argument '" + std::string(std::meta::identifier_of(member)) + "' failed unique constraint while writing.");
+              }
+            }
+          }
+
+          if (found_repeat) {
+            found_repeat = false;
+          } else {
+            break;
+          }
+        }
+      }
+
+      std::string value = general_to_string(object.[:member:]);
+
+      if (sql_type<typename[:std::meta::type_of(member):]>() == "TEXT") {
+        value = "'" + value + ((value_duplicate_instance > 0) ? (" #" + std::to_string(value_duplicate_instance)) : "") + "'";
+      } else if (value_duplicate_instance > 0) {
+        throw std::runtime_error("Non text argument '" + std::string(std::meta::identifier_of(member)) + "' failed unique constraint while writing.");
+      }
+
+      if (has_annotation<::primary_key>(member)) {
+        if (sql_type<typename[:std::meta::type_of(member):]>() == "TEXT") {
+          if constexpr (std::is_same_v<TPrimaryKey, typename[:std::meta::type_of(^^value):]>) {
+            primary_key = value;
+          } else {
+            throw std::invalid_argument("Actual primary key type doesn't match requested primary key type.");
+          }
+        } else {
+          if constexpr (std::is_same_v<TPrimaryKey, typename[:std::meta::type_of(member):]>) {
+            primary_key = object.[:member:];
+          } else {
+            throw std::invalid_argument("Actual primary key type doesn't match requested primary key type.");
+          }
+        }
+      }
+
+      values.push_back(value);
+    }
+
+    sql += " VALUES (";
+    for (size_t i = 1; const auto& _ : values) {
+      sql += "?"; // so it is sanitized by bind
+      sql += (i++ == size) ? ");" : ", ";
+    }
+
+    run_sql_range(db, sql, values);
+
+    return primary_key;
   }
 }

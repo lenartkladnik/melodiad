@@ -259,7 +259,14 @@ Create a new playlist with a song.
 
 **Responses**
 
-- `200 OK` - new playlist name
+- `200 OK` - `application/json`:
+
+  ```json
+  {
+    "playlist_id": 3
+  }
+  ```
+
 - `400 Bad Request` - missing `song_id` or `song_id` is not an integer.
 
 ---
@@ -277,7 +284,14 @@ Rename an existing playlist.
 
 **Responses**
 
-- `200 OK` - new playlist name
+- `200 OK` - `application/json`:
+
+  ```json
+  {
+    "new_name": "Lorem ipsum"
+  }
+  ```
+
 - `400 Bad Request` - missing parameter(s).
 
 ---

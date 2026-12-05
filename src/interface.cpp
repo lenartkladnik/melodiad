@@ -56,10 +56,11 @@ bool exists_song(int song_id) {
   return !database::query_by<Song>(db, song_id).empty();  
 }
 
-std::string create_new_playlist(int song_id) {
-  database::write(db, Playlist("New playlist", {database::query_by<Song>(db, song_id)}, PlaylistSettings()));
+int create_new_playlist(int song_id) {
+  int id = database::write<int>(db, Playlist("New playlist", {database::query_by<Song>(db, song_id)}, PlaylistSettings()));
+  assets::create_new_playlist(id, song_id);
 
-  return assets::create_new_playlist(song_id);
+  return id;
 }
 
 std::string rename_playlist(std::string old_playlist_name, std::string new_playlist_name) {

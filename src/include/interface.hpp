@@ -10,7 +10,7 @@ void remove_song(int song_id);
 size_t get_next_available_song_id();
 bool exists_playlist(std::string playlist_name);
 bool exists_song(int song_id);
-std::string create_new_playlist(int song_id);
+int create_new_playlist(int song_id);
 std::string rename_playlist(std::string old_playlist_name, std::string new_playlist_name);
 void add_to_playlist(std::string playlist_name, int song_id);
 void remove_from_playlist(std::string playlist_name, int song_id);
